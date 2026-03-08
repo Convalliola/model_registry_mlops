@@ -5,7 +5,7 @@ from datasets import load_dataset
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OrdinalEncoder
 
-from constants import DATASET_NAME, DATASET_PATH_PATTERN, TEST_SIZE, RANDOM_STATE
+from constants import DATASET_NAME, DATASET_PATH_PATTERN
 from utils import get_logger, load_params
 
 STAGE_NAME = 'process_data'
@@ -36,12 +36,16 @@ def process_data():
     preprocessor = OrdinalEncoder()
     X_transformed = np.hstack([X[num_features], preprocessor.fit_transform(X[cat_features])])
     y_transformed: pd.Series = (y == '>50K').astype(int)
+    test_size = params['test_size']
+    random_state = params['random_state']
     X_train, X_test, y_train, y_test = train_test_split(
-        X_transformed, y_transformed, test_size=TEST_SIZE, random_state=RANDOM_STATE
+        X_transformed, y_transformed, test_size=test_size, random_state=random_state
     )
 
-    # use train_size param to take only train_size rows of train dataset
-    ...
+    train_size = params.get('train_size')
+    if train_size is not None:
+        X_train = X_train[:train_size]
+        y_train = y_train[:train_size]
     logger.info(f'    Размер тренировочного датасета: {len(y_train)}')
     logger.info(f'    Размер тестового датасета: {len(y_test)}')
 
@@ -55,6 +59,14 @@ def process_data():
             DATASET_PATH_PATTERN.format(split_name=split_name), index=False
         )
     logger.info('Успешно сохранили датасеты!')
+
+    # Возвращаем параметры для регистрации в registry
+    return {
+        'features': str(columns),
+        'train_size': len(y_train),
+        'test_size': test_size,
+        'random_state': random_state,
+    }
 
 
 if __name__ == '__main__':

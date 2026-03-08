@@ -1,18 +1,43 @@
-version: "3.9"
-
 services:
-  mlflow_example:
+
+  # ── Model Registry Service ───────────────────────────────────────────────────
+  registry:
+    build:
+      context: ./
+      dockerfile: ./registry/Dockerfile
+    image: model_registry:latest
+    container_name: model_registry
+    environment:
+      - DATABASE_URL=sqlite:////app/registry/registry.db
+      - ARTIFACTS_DIR=/app/registry/artifacts
+    working_dir: /app
+    volumes:
+      - ./registry:/app/registry
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/v1/models')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── ML Pipeline ──────────────────────────────────────────────────────────────
+  ml_pipeline:
     build:
       context: ./
       dockerfile: ./Dockerfile
-    image: mlflow_example:$USER
-    container_name: mlflow_example_$USER
+    image: ml_pipeline:$USER
+    container_name: ml_pipeline_$USER
     environment:
       - USERNAME=$USER
       - USER=$USER
+      - REGISTRY_URL=http://registry:8080
+      - MODEL_NAME=income_classifier
+      - TEAM=$USER
     working_dir: /app
     volumes:
       - ./:/app
-    ports:
-      - 8024:8888
-    command: sh -c "cd / && jupyter notebook --allow-root --ip=0.0.0.0 && sleep infinity"
+    depends_on:
+      registry:
+        condition: service_healthy
+    command: python runner.py

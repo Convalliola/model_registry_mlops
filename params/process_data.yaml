@@ -7,3 +7,5 @@ params:
     - education
     - capital.gain
   train_size: 1000
+  test_size: 0.3
+  random_state: 42
